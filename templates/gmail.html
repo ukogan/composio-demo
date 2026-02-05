@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Gmail Queries - Composio Demo{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <h1>{{ service.icon }} Gmail Read-Only Boundary Tests</h1>
+    <p class="subtitle">{{ service.tool_count }} tools available · Testing 8 read-only capabilities</p>
+</header>
+
+<div class="info-box">
+    <h3>🔬 What We're Testing</h3>
+    <p>
+        Gmail API provides search, read, label, and thread access.
+        These queries test how deep <strong>read-only permissions</strong> go—from
+        simple counts to full email body content.
+    </p>
+
+    <h3>⚠️ Known Limitations</h3>
+    <ul>
+        <li><strong>Attachment download:</strong> May require a separate action beyond listing</li>
+        <li><strong>Sent mail access:</strong> Depends on scope granted by Composio's OAuth app</li>
+        <li><strong>Rate limits:</strong> Large mailboxes may hit API quotas</li>
+    </ul>
+</div>
+
+{% if not status.connected %}
+<div class="warning-box">
+    <h3>⚠️ Not Connected</h3>
+    <p>You need to connect Gmail before running queries.</p>
+    <a href="{{ url_for('connect_service', service='gmail') }}" class="btn btn-primary">Connect Gmail</a>
+</div>
+{% else %}
+
+<div class="input-section">
+    <h3>Configuration</h3>
+    <div class="input-group">
+        <label for="boss-email">Boss email address (for sender-filtered queries):</label>
+        <input type="email" id="boss-email" placeholder="boss@company.com">
+    </div>
+</div>
+
+<section class="queries-grid">
+    {% for query in queries %}
+    <div class="query-card">
+        <h3>{{ loop.index }}. {{ query.label }}</h3>
+        <p class="query-description">{{ query.description }}</p>
+
+        {% if 'message_id' in query.needs %}
+        <div class="input-group">
+            <label>Message ID:</label>
+            <input type="text" id="input-{{ query.id }}-message_id" placeholder="Message ID from another query">
+        </div>
+        {% endif %}
+
+        <button class="btn btn-primary" data-query="{{ query.id }}"
+                onclick="runGmailQuery('{{ query.id }}', {{ query.needs | tojson }})">
+            Run Query
+        </button>
+        <div class="result" id="result-{{ query.id }}" style="display: none;"></div>
+    </div>
+    {% endfor %}
+</section>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function runGmailQuery(queryId, needs) {
+    const inputs = {};
+
+    // Get boss email if needed
+    if (needs.includes('boss_email')) {
+        const bossEmail = document.getElementById('boss-email').value;
+        if (!bossEmail) {
+            alert('Please enter a boss email address');
+            return;
+        }
+        inputs.boss_email = bossEmail;
+    }
+
+    // Get message_id if needed
+    if (needs.includes('message_id')) {
+        const msgId = document.getElementById(`input-${queryId}-message_id`).value;
+        if (!msgId) {
+            alert('Please enter a message ID');
+            return;
+        }
+        inputs.message_id = msgId;
+    }
+
+    runQuery('gmail', queryId, inputs);
+}
+</script>
+{% endblock %}

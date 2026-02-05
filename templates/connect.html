@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Connect Services - Composio Demo{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <h1>Composio Multi-App OAuth Demo</h1>
+    <p class="subtitle">Testing one-click authentication vs. traditional API setup</p>
+</header>
+
+<div class="info-box">
+    <h3>🔬 What This Tests</h3>
+    <p>
+        Composio provides <strong>pre-registered OAuth apps</strong> for 500+ services.
+        Instead of creating your own Google Cloud project or Slack app, you click "Connect"
+        and authorize Composio's app. This demo explores what data is accessible with their
+        default read-only permissions.
+    </p>
+
+    <h3>⚠️ Known Limitations</h3>
+    <ul>
+        <li><strong>Slack:</strong> Corporate workspaces may require admin approval before you can connect</li>
+        <li><strong>Scopes:</strong> You get Composio's default permissions, not custom scopes you might request with your own OAuth app</li>
+        <li><strong>Data routing:</strong> Auth tokens are managed by Composio's servers, not stored locally</li>
+    </ul>
+</div>
+
+{% if not composio_available %}
+<div class="warning-box">
+    <h3>⚠️ Composio Not Configured</h3>
+    <p>Add your <code>COMPOSIO_API_KEY</code> to the <code>.env</code> file to enable OAuth connections.</p>
+    <p>Get your API key from <a href="https://composio.dev/settings" target="_blank">composio.dev/settings</a></p>
+</div>
+{% endif %}
+
+<section class="services-grid">
+    {% for service_id, service in services.items() %}
+    <div class="service-card {{ 'connected' if statuses[service_id].connected else 'disconnected' }}">
+        <div class="service-icon">{{ service.icon }}</div>
+        <h2>{{ service.name }}</h2>
+        <p class="tool-count">{{ service.tool_count }} tools available</p>
+
+        {% if statuses[service_id].connected %}
+            <div class="status-badge connected">✓ Connected</div>
+            <div class="service-actions">
+                <a href="{{ url_for(service_id + '_page') }}" class="btn btn-primary">Test Queries →</a>
+                <a href="{{ url_for('disconnect_service', service=service_id) }}" class="btn btn-secondary btn-small">Disconnect</a>
+            </div>
+        {% elif statuses[service_id].error %}
+            <div class="status-badge error">Error</div>
+            <p class="error-message">{{ statuses[service_id].error }}</p>
+            <a href="{{ url_for('connect_service', service=service_id) }}" class="btn btn-primary">Try Again</a>
+        {% else %}
+            <div class="status-badge disconnected">Not Connected</div>
+            <a href="{{ url_for('connect_service', service=service_id) }}" class="btn btn-primary">Connect {{ service.name }}</a>
+        {% endif %}
+    </div>
+    {% endfor %}
+</section>
+
+<section class="comparison-table">
+    <h2>Traditional Setup vs. Composio One-Click</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Aspect</th>
+                <th>Traditional (DIY)</th>
+                <th>Composio</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>OAuth App</td>
+                <td>Create in Google Cloud Console / Slack API</td>
+                <td>Pre-registered by Composio</td>
+            </tr>
+            <tr>
+                <td>API Enablement</td>
+                <td>Manual in developer console</td>
+                <td>Pre-enabled</td>
+            </tr>
+            <tr>
+                <td>Token Storage</td>
+                <td>Your server / local file</td>
+                <td>Composio's servers</td>
+            </tr>
+            <tr>
+                <td>Token Refresh</td>
+                <td>Your code handles expiry</td>
+                <td>Automatic</td>
+            </tr>
+            <tr>
+                <td>Custom Scopes</td>
+                <td>Full control</td>
+                <td>Limited to Composio's defaults</td>
+            </tr>
+            <tr>
+                <td>Setup Time</td>
+                <td>15-30 minutes per service</td>
+                <td>~30 seconds</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+{% endblock %}

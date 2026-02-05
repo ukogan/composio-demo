@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Composio Demo{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="main-nav">
+        <div class="nav-brand">
+            <span class="logo">⚡</span>
+            <span class="brand-name">Composio Demo</span>
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Connect</a>
+            <a href="{{ url_for('gmail_page') }}" class="{% if request.endpoint == 'gmail_page' %}active{% endif %}">📧 Gmail</a>
+            <a href="{{ url_for('slack_page') }}" class="{% if request.endpoint == 'slack_page' %}active{% endif %}">💬 Slack</a>
+            <a href="{{ url_for('drive_page') }}" class="{% if request.endpoint == 'drive_page' %}active{% endif %}">📁 Drive</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="main-footer">
+        <p>Built to explore <a href="https://composio.dev" target="_blank">Composio</a> read-only API boundaries</p>
+    </footer>
+
+    <script>
+        // Global helper for running queries
+        async function runQuery(service, queryId, inputs = {}) {
+            const resultDiv = document.getElementById(`result-${queryId}`);
+            const button = document.querySelector(`button[data-query="${queryId}"]`);
+
+            if (button) {
+                button.disabled = true;
+                button.textContent = 'Loading...';
+            }
+            if (resultDiv) {
+                resultDiv.innerHTML = '<div class="loading">Executing query...</div>';
+                resultDiv.style.display = 'block';
+            }
+
+            try {
+                const response = await fetch(`/api/${service}/${queryId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(inputs)
+                });
+
+                // Check if response is JSON before parsing
+                const contentType = response.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    const text = await response.text();
+                    console.error('Non-JSON response:', text.substring(0, 500));
+                    throw new Error(`Server returned non-JSON response (${response.status})`);
+                }
+
+                const data = await response.json();
+
+                if (resultDiv) {
+                    if (response.ok) {
+                        resultDiv.innerHTML = formatResult(data);
+                        resultDiv.className = 'result success';
+                    } else {
+                        resultDiv.innerHTML = `<div class="error">Error: ${data.error}</div>`;
+                        resultDiv.className = 'result error';
+                    }
+                }
+            } catch (err) {
+                if (resultDiv) {
+                    resultDiv.innerHTML = `<div class="error">Network error: ${err.message}</div>`;
+                    resultDiv.className = 'result error';
+                }
+            } finally {
+                if (button) {
+                    button.disabled = false;
+                    button.textContent = 'Run Query';
+                }
+            }
+        }
+
+        // Format result data as HTML
+        function formatResult(data) {
+            let html = '';
+
+            // Show count/summary if present
+            if (data.count !== undefined) {
+                html += `<div class="result-count">${data.count}</div>`;
+            }
+            if (data.summary) {
+                html += `<div class="result-summary">${data.summary}</div>`;
+            }
+
+            // Show lists
+            const listKeys = ['subjects', 'labels', 'channels', 'users', 'messages', 'files', 'comments', 'permissions', 'revisions', 'changes', 'top_senders', 'items'];
+            for (const key of listKeys) {
+                if (data[key] && Array.isArray(data[key])) {
+                    html += `<div class="result-list"><strong>${key}:</strong><ul>`;
+                    for (const item of data[key].slice(0, 10)) {
+                        if (typeof item === 'string') {
+                            html += `<li>${escapeHtml(item)}</li>`;
+                        } else if (typeof item === 'object') {
+                            const display = item.name || item.text || item.email || item.content || JSON.stringify(item);
+                            const extra = item.id ? ` <code class="id">${item.id}</code>` : '';
+                            html += `<li>${escapeHtml(String(display).substring(0, 100))}${extra}</li>`;
+                        }
+                    }
+                    html += '</ul></div>';
+                }
+            }
+
+            // Show user info
+            if (data.user) {
+                html += `<div class="result-user"><strong>User:</strong> ${escapeHtml(data.user.name || 'Unknown')} (${data.user.id})</div>`;
+            }
+
+            // Show snippet/body
+            if (data.snippet) {
+                html += `<div class="result-snippet"><strong>Snippet:</strong> ${escapeHtml(data.snippet)}</div>`;
+            }
+
+            // Show raw if nothing else
+            if (data.raw && html === '') {
+                html = `<pre class="result-raw">${escapeHtml(JSON.stringify(data.raw, null, 2))}</pre>`;
+            }
+
+            return html || '<div class="result-empty">No data returned</div>';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

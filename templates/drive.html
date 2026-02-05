@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Google Drive Queries - Composio Demo{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <h1>{{ service.icon }} Google Drive Read-Only Boundary Tests</h1>
+    <p class="subtitle">{{ service.tool_count }} tools available · Testing 6 read-only capabilities</p>
+</header>
+
+<div class="info-box">
+    <h3>🔬 What We're Testing</h3>
+    <p>
+        Drive API provides file listing, metadata, comments, and permissions access.
+        <strong>Reading actual file content</strong> (like the text in a Google Doc) may require
+        export actions beyond simple metadata queries.
+    </p>
+
+    <h3>⚠️ Known Limitations</h3>
+    <ul>
+        <li><strong>File content:</strong> Metadata only—reading actual doc content needs export action</li>
+        <li><strong>Shared drives:</strong> May need additional permissions for team drives</li>
+        <li><strong>Comments:</strong> Requires specific file_id—no global comment search across all files</li>
+    </ul>
+</div>
+
+{% if not status.connected %}
+<div class="warning-box">
+    <h3>⚠️ Not Connected</h3>
+    <p>You need to connect Google Drive before running queries.</p>
+    <a href="{{ url_for('connect_service', service='drive') }}" class="btn btn-primary">Connect Google Drive</a>
+</div>
+{% else %}
+
+<div class="input-section">
+    <h3>Configuration</h3>
+    <p class="hint">Run "Recent files" first to get file IDs, then use them in comment/permission queries.</p>
+</div>
+
+<section class="queries-grid">
+    {% for query in queries %}
+    <div class="query-card">
+        <h3>{{ loop.index }}. {{ query.label }}</h3>
+        <p class="query-description">{{ query.description }}</p>
+
+        {% if 'search_query' in query.needs %}
+        <div class="input-group">
+            <label>Search term:</label>
+            <input type="text" id="input-{{ query.id }}-search_query" placeholder="filename or keyword">
+        </div>
+        {% endif %}
+
+        {% if 'file_id' in query.needs %}
+        <div class="input-group">
+            <label>File ID:</label>
+            <input type="text" id="input-{{ query.id }}-file_id" placeholder="1BxiMVs0XRA5nFMdKvBd...">
+        </div>
+        {% endif %}
+
+        {% if 'page_token' in query.needs %}
+        <div class="input-group">
+            <label>Page token (optional):</label>
+            <input type="text" id="input-{{ query.id }}-page_token" placeholder="1" value="1">
+        </div>
+        {% endif %}
+
+        <button class="btn btn-primary" data-query="{{ query.id }}"
+                onclick="runDriveQuery('{{ query.id }}', {{ query.needs | tojson }})">
+            Run Query
+        </button>
+        <div class="result" id="result-{{ query.id }}" style="display: none;"></div>
+    </div>
+    {% endfor %}
+</section>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function runDriveQuery(queryId, needs) {
+    const inputs = {};
+
+    for (const need of needs) {
+        const input = document.getElementById(`input-${queryId}-${need}`);
+        if (input) {
+            // page_token has a default, others are required
+            if (!input.value && need !== 'page_token') {
+                alert(`Please enter ${need.replace('_', ' ')}`);
+                return;
+            }
+            inputs[need] = input.value || '1';
+        }
+    }
+
+    runQuery('drive', queryId, inputs);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Slack Queries - Composio Demo{% endblock %}
+
+{% block content %}
+<header class="page-header">
+    <h1>{{ service.icon }} Slack Read-Only Boundary Tests</h1>
+    <p class="subtitle">{{ service.tool_count }} tools available · Testing 6 read-only capabilities</p>
+</header>
+
+<div class="info-box">
+    <h3>🔬 What We're Testing</h3>
+    <p>
+        Slack provides channel, user, and conversation history access.
+        <strong>Unlike Gmail, there's NO cross-workspace keyword search</strong>—you can only
+        fetch history from a specific channel or DM.
+    </p>
+
+    <h3>⚠️ Known Limitations</h3>
+    <ul>
+        <li><strong>No keyword search:</strong> Can only fetch history per-channel, not search all messages like Gmail</li>
+        <li><strong>DM access:</strong> Only works if the app has been added to the DM conversation</li>
+        <li><strong>Admin approval:</strong> Corporate workspaces may block this app entirely</li>
+    </ul>
+</div>
+
+{% if not status.connected %}
+<div class="warning-box">
+    <h3>⚠️ Not Connected</h3>
+    <p>You need to connect Slack before running queries.</p>
+    <a href="{{ url_for('connect_service', service='slack') }}" class="btn btn-primary">Connect Slack</a>
+</div>
+{% else %}
+
+<div class="input-section">
+    <h3>Configuration</h3>
+    <p class="hint">Run "List my channels" first to get channel IDs, then use them in history queries.</p>
+</div>
+
+<section class="queries-grid">
+    {% for query in queries %}
+    <div class="query-card">
+        <h3>{{ loop.index }}. {{ query.label }}</h3>
+        <p class="query-description">{{ query.description }}</p>
+
+        {% if 'channel_id' in query.needs %}
+        <div class="input-group">
+            <label>Channel ID:</label>
+            <input type="text" id="input-{{ query.id }}-channel_id" placeholder="C0XXXXXXXXX">
+        </div>
+        {% endif %}
+
+        {% if 'dm_channel_id' in query.needs %}
+        <div class="input-group">
+            <label>DM Channel ID:</label>
+            <input type="text" id="input-{{ query.id }}-dm_channel_id" placeholder="D0XXXXXXXXX">
+        </div>
+        {% endif %}
+
+        {% if 'email' in query.needs %}
+        <div class="input-group">
+            <label>User email:</label>
+            <input type="email" id="input-{{ query.id }}-email" placeholder="user@company.com">
+        </div>
+        {% endif %}
+
+        <button class="btn btn-primary" data-query="{{ query.id }}"
+                onclick="runSlackQuery('{{ query.id }}', {{ query.needs | tojson }})">
+            Run Query
+        </button>
+        <div class="result" id="result-{{ query.id }}" style="display: none;"></div>
+    </div>
+    {% endfor %}
+</section>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function runSlackQuery(queryId, needs) {
+    const inputs = {};
+
+    for (const need of needs) {
+        const input = document.getElementById(`input-${queryId}-${need}`);
+        if (input) {
+            if (!input.value) {
+                alert(`Please enter ${need.replace('_', ' ')}`);
+                return;
+            }
+            inputs[need] = input.value;
+        }
+    }
+
+    runQuery('slack', queryId, inputs);
+}
+</script>
+{% endblock %}
